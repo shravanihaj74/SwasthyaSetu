@@ -1,0 +1,7 @@
+﻿On branch master
+Untracked files:
+  (use "git add <file>..." to include in what will be committed)
+	git_status.txt
+	git_version.txt
+
+nothing added to commit but untracked files present (use "git add" to track)
