@@ -142,14 +142,40 @@ export function AuthProvider({ children }) {
       const res = await fetch(`${API_URL}/admin/pending`);
       if (res.ok) {
         const data = await res.json();
-        // Frontend expects 'id' property instead of '_id' for components
-        // Use toString() to ensure ID is a clean string for URL params
         return data.map(u => ({ ...u, id: u._id.toString() }));
       }
       return [];
-    } catch {
+    } catch { return []; }
+  }, []);
+
+  const fetchPatients = useCallback(async () => {
+    try {
+      const res = await fetch(`${API_URL}/healthworker/patients`);
+      if (res.ok) return await res.json();
       return [];
-    }
+    } catch { return []; }
+  }, []);
+
+  const registerPatient = useCallback(async (patientData) => {
+    try {
+      const res = await fetch(`${API_URL}/healthworker/register-patient`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(patientData)
+      });
+      return res.ok;
+    } catch { return false; }
+  }, []);
+
+  const recordVitals = useCallback(async (patientId, vitalData) => {
+    try {
+      const res = await fetch(`${API_URL}/healthworker/vitals/${patientId}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(vitalData)
+      });
+      return res.ok;
+    } catch { return false; }
   }, []);
 
   const logout = useCallback(() => {
@@ -162,6 +188,7 @@ export function AuthProvider({ children }) {
     <AuthContext.Provider value={{
       user, login, register, logout, authError, setAuthError,
       approveUser, rejectUser, getPendingUsers,
+      fetchPatients, registerPatient, recordVitals,
     }}>
       {children}
     </AuthContext.Provider>

@@ -1,6 +1,7 @@
 const express = require('express');
 const User = require('../models/User');
 const Doctor = require('../models/Doctor');
+const HealthWorker = require('../models/HealthWorker');
 const jwt = require('jsonwebtoken');
 
 const router = express.Router();
@@ -24,7 +25,7 @@ router.post('/register', async (req, res) => {
       certificateFile, licenseFile, govtIdFile, drugLicenseFile, ownerIdFile
     } = req.body;
 
-    const UserModel = role === 'doctor' ? Doctor : User;
+    const UserModel = role === 'doctor' ? Doctor : (role === 'healthworker' ? HealthWorker : User);
     const userExists = await UserModel.findOne({ mobile });
 
     if (userExists) {
@@ -38,6 +39,12 @@ router.post('/register', async (req, res) => {
       user = await Doctor.create({
         name, mobile, password, role,
         mcRegistration, specialization, hospitalName, govtId,
+        status: 'pending_verification'
+      });
+    } else if (role === 'healthworker') {
+      user = await HealthWorker.create({
+        name, mobile, password, role,
+        village, govtId,
         status: 'pending_verification'
       });
     } else {
@@ -90,6 +97,9 @@ router.post('/login', async (req, res) => {
     let user = await User.findOne({ mobile });
     if (!user) {
       user = await Doctor.findOne({ mobile });
+    }
+    if (!user) {
+      user = await HealthWorker.findOne({ mobile });
     }
 
     if (user && (await user.matchPassword(password))) {
