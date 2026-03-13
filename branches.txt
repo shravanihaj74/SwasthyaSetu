@@ -1,4 +1,0 @@
-* backend
-  shravani2
-origin	https://github.com/poojanaik07/SwasthyaSetu.git (fetch)
-origin	https://github.com/poojanaik07/SwasthyaSetu.git (push)
