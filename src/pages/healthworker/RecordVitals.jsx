@@ -1,15 +1,9 @@
 import React, { useState, useEffect, useContext } from 'react';
 import { saveOffline } from '../../utils/offlineStorage';
 import OfflineSyncBanner from '../../components/OfflineSyncBanner';
-import { AuthContext } from '../../context/AuthContext';
+import { useAuth } from '../../context/AuthContext';
 
-const PATIENT_HISTORY = {
-  'Ramesh Kumar': { lastVisit: 'March 11, 2026', diagnosis: 'Viral Fever', doctor: 'Dr. Priya Sharma', vitals: { temp: '99.2°F', bp: '130/85', pulse: '88 bpm', oxygen: '97%' }, symptoms: ['Fever', 'Headache', 'Body Ache'], prescriptions: ['Paracetamol 500mg', 'ORS Sachet'] },
-  'Sunita Devi': { lastVisit: 'March 12, 2026', diagnosis: 'Respiratory Infection', doctor: 'Dr. Arjun Mehta', vitals: { temp: '101.5°F', bp: '145/95', pulse: '102 bpm', oxygen: '94%' }, symptoms: ['Breathing Difficulty', 'Chest Pain'], prescriptions: ['Azithromycin 500mg'] },
-  'Mohan Lal': { lastVisit: 'March 10, 2026', diagnosis: 'Allergic Dermatitis', doctor: 'Dr. Kavitha Nair', vitals: { temp: '98.4°F', bp: '118/76', pulse: '74 bpm', oxygen: '98%' }, symptoms: ['Skin Rash'], prescriptions: ['Hydrocortisone Cream'] },
-  'Geeta Bai': { lastVisit: 'March 08, 2026', diagnosis: 'Hypertension', doctor: 'Dr. Priya Sharma', vitals: { temp: '98.6°F', bp: '148/92', pulse: '82 bpm', oxygen: '96%' }, symptoms: ['Headache', 'Weakness'], prescriptions: ['Amlodipine 5mg'] },
-};
-
+// ── Symptom Options ────────────────────────────────────────────────────────
 const SYMPTOM_OPTIONS = [
   { id: 'fever', emoji: '🌡️', label: 'Fever' }, { id: 'cough', emoji: '😮‍💨', label: 'Cough' },
   { id: 'headache', emoji: '🤕', label: 'Headache' }, { id: 'chestpain', emoji: '💔', label: 'Chest Pain' },
@@ -48,7 +42,7 @@ const ALERT_MSGS = {
 };
 
 export default function RecordVitals() {
-  const { fetchPatients, recordVitals } = React.useContext(AuthContext);
+  const { fetchPatients, recordVitals } = useAuth();
   const [patientList, setPatientList] = useState([]);
   const [patient, setPatient] = useState('');
   const [vitals, setVitals] = useState({ temp: '', bpSys: '', bpDia: '', pulse: '', oxygen: '', weight: '', notes: '' });
@@ -59,8 +53,9 @@ export default function RecordVitals() {
   useEffect(() => {
     const load = async () => {
       const data = await fetchPatients();
-      setPatientList(data);
-      if (data.length > 0) setPatient(data[0]._id);
+      const validData = Array.isArray(data) ? data : [];
+      setPatientList(validData);
+      if (validData.length > 0) setPatient(validData[0]._id);
     };
     load();
   }, [fetchPatients]);
@@ -80,7 +75,22 @@ export default function RecordVitals() {
     }
   }
 
-  const history = PATIENT_HISTORY[patient];
+  const selectedPatientData = (patientList || []).find(p => p?._id === patient);
+  const lastVital = selectedPatientData?.vitalsHistory?.[selectedPatientData.vitalsHistory.length - 1];
+  
+  const history = lastVital ? {
+    lastVisit: lastVital.date ? new Date(lastVital.date).toLocaleDateString() : 'N/A',
+    diagnosis: lastVital.notes || 'Previous Checkup',
+    doctor: 'Health Worker', // In future get from doctor consultation
+    vitals: { 
+      temp: (lastVital.temp || '--') + '°F', 
+      bp: (lastVital.bpSys || '--') + '/' + (lastVital.bpDia || '--'), 
+      pulse: (lastVital.pulse || '--') + ' bpm', 
+      oxygen: (lastVital.oxygen || '--') + '%' 
+    },
+    symptoms: lastVital.symptoms || [],
+    prescriptions: [] // To be fetched from doctor consultations
+  } : null;
   const statuses = {
     temp: getVitalStatus('temp', vitals.temp),
     pulse: getVitalStatus('pulse', vitals.pulse),
@@ -122,7 +132,7 @@ export default function RecordVitals() {
               <label className="form-label">Patient Name <span>*</span></label>
               <select className="form-select" value={patient} onChange={e => setPatient(e.target.value)}>
                 <option value="">Select Patient</option>
-                {patientList.map(p => <option key={p._id} value={p._id}>{p.name} ({p.village})</option>)}
+                {patientList && patientList.map(p => <option key={p._id} value={p._id}>{p.name} ({p.village})</option>)}
               </select>
             </div>
           </div>
@@ -244,23 +254,23 @@ export default function RecordVitals() {
                   <div style={{ fontSize: '13px', color: '#6366f1', fontWeight: 700 }}>🩺 {history.diagnosis}</div>
                   <div style={{ fontSize: '12px', color: '#64748b' }}>by {history.doctor}</div>
                 </div>
-                <div style={{ marginBottom: '10px' }}>
+                 <div style={{ marginBottom: '10px' }}>
                   <div style={{ fontSize: '11px', color: '#94a3b8', fontWeight: 700, textTransform: 'uppercase', marginBottom: '5px' }}>Last Vitals</div>
                   <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px' }}>
-                    {[['🌡️', history.vitals.temp, 'badge-blue'], ['💗', history.vitals.bp, 'badge-green'], ['❤️', history.vitals.pulse, 'badge-purple'], ['O₂', history.vitals.oxygen, 'badge-green']].map(([e, v, c], i) => (
-                      <span key={i} className={`badge ${c}`}>{e} {v}</span>
+                    {[['🌡️', history.vitals?.temp, 'badge-blue'], ['💗', history.vitals?.bp, 'badge-green'], ['❤️', history.vitals?.pulse, 'badge-purple'], ['O₂', history.vitals?.oxygen, 'badge-green']].map(([e, v, c], i) => (
+                      v && <span key={i} className={`badge ${c}`}>{e} {v}</span>
                     ))}
                   </div>
                 </div>
                 <div style={{ marginBottom: '10px' }}>
                   <div style={{ fontSize: '11px', color: '#94a3b8', fontWeight: 700, textTransform: 'uppercase', marginBottom: '5px' }}>Previous Symptoms</div>
                   <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px' }}>
-                    {history.symptoms.map(s => <span key={s} style={{ padding: '2px 8px', background: '#f0f4ff', color: '#4338ca', borderRadius: '100px', fontSize: '11px', fontWeight: 700 }}>{s}</span>)}
+                    {history.symptoms?.map(s => <span key={s} style={{ padding: '2px 8px', background: '#f0f4ff', color: '#4338ca', borderRadius: '100px', fontSize: '11px', fontWeight: 700 }}>{s}</span>)}
                   </div>
                 </div>
                 <div>
                   <div style={{ fontSize: '11px', color: '#94a3b8', fontWeight: 700, textTransform: 'uppercase', marginBottom: '5px' }}>Prescriptions</div>
-                  {history.prescriptions.map((p, i) => (
+                  {history.prescriptions?.map((p, i) => (
                     <div key={i} style={{ fontSize: '12px', color: '#065f46', fontWeight: 600, padding: '4px 8px', background: '#f0fdf4', borderRadius: '7px', marginBottom: '4px' }}>💊 {p}</div>
                   ))}
                 </div>

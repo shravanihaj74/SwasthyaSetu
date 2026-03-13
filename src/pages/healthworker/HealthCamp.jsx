@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { saveOffline } from '../../utils/offlineStorage';
+import { useAuth } from '../../context/AuthContext';
 
 // ── Vital alert thresholds ────────────────────────────────────────────────────
 function getVitalRisk(temp, bp, pulse) {
@@ -114,9 +115,10 @@ function CampRow({ idx, onSubmit }) {
 
 export default function HealthCamp() {
     const navigate = useNavigate();
+    const { user } = useAuth();
     const [rows, setRows] = useState([0]);
     const [submitted, setSubmitted] = useState([]);
-    const [campName, setCampName] = useState('Rampur Village Health Camp');
+    const [campName, setCampName] = useState(`${user?.village || 'Rampur'} Village Health Camp`);
     const [campDate] = useState('March 13, 2026');
 
     function addRow() { setRows(r => [...r, r.length]); }
@@ -148,7 +150,7 @@ export default function HealthCamp() {
                             onChange={e => setCampName(e.target.value)}
                             style={{ fontSize: '18px', fontWeight: 900, color: '#1e1b4b', background: 'transparent', border: 'none', outline: 'none', width: '100%', fontFamily: 'inherit' }}
                         />
-                        <div style={{ fontSize: '13px', color: '#6366f1', fontWeight: 600 }}>📅 {campDate} · Health Worker: Kavita Devi ASW</div>
+                        <div style={{ fontSize: '13px', color: '#6366f1', fontWeight: 600 }}>📅 {campDate} · Health Worker: {user?.name || 'Kavita Devi ASW'}</div>
                     </div>
                     <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
                         <div style={{ textAlign: 'center', padding: '8px 16px', background: '#fff', borderRadius: '10px', border: '1px solid #e2e8f0' }}>

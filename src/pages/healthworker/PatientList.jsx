@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useContext } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { AuthContext } from '../../context/AuthContext';
+import { useAuth } from '../../context/AuthContext';
 
 // ── Shared patient data ───────────────────────────────────────────────────────
 const RISK_STYLE = {
@@ -24,7 +24,7 @@ function daysSince(dateStr) {
 
 export default function PatientList() {
     const navigate = useNavigate();
-    const { fetchPatients } = useContext(AuthContext);
+    const { user, fetchPatients } = useAuth();
     const [patients, setPatients] = useState([]);
     const [query, setQuery] = useState('');
     const [filter, setFilter] = useState('all');
@@ -38,27 +38,28 @@ export default function PatientList() {
         load();
     }, [fetchPatients]);
 
-    const filtered = patients.filter(p => {
+    const filtered = (patients || []).filter(p => {
+        if (!p) return false;
         const matchQuery = !query.trim() ||
-            p.name.toLowerCase().includes(query.toLowerCase()) ||
-            p.phone.includes(query) ||
-            p.abha.toLowerCase().includes(query.toLowerCase()) ||
-            p.village.toLowerCase().includes(query.toLowerCase());
+            (p.name || '').toLowerCase().includes(query.toLowerCase()) ||
+            (p.phone || '').includes(query) ||
+            (p.abha || '').toLowerCase().includes(query.toLowerCase()) ||
+            (p.village || '').toLowerCase().includes(query.toLowerCase());
 
         const matchFilter =
             filter === 'all' ? true :
-                filter === 'recent' ? daysSince(p.lastConsultation) <= 3 :
+                filter === 'recent' ? (p.lastConsultation ? daysSince(p.lastConsultation) <= 3 : false) :
                     p.risk === filter;
 
         return matchQuery && matchFilter;
     });
 
     const counts = {
-        all: patients.length,
-        high: patients.filter(p => p.risk === 'high').length,
-        medium: patients.filter(p => p.risk === 'medium').length,
-        low: patients.filter(p => p.risk === 'low').length,
-        recent: patients.filter(p => daysSince(p.lastConsultation) <= 3).length,
+        all: (patients || []).length,
+        high: (patients || []).filter(p => p?.risk === 'high').length,
+        medium: (patients || []).filter(p => p?.risk === 'medium').length,
+        low: (patients || []).filter(p => p?.risk === 'low').length,
+        recent: (patients || []).filter(p => p?.lastConsultation && daysSince(p.lastConsultation) <= 3).length,
     };
 
     return (
@@ -66,13 +67,13 @@ export default function PatientList() {
             {/* Header */}
             <div className="page-header">
                 <h2>👥 Village Patient List</h2>
-                <p>Rampur Village · {ALL_PATIENTS.length} registered patients</p>
+                <p>{user?.village || 'Rampur'} Village · {(patients || []).length} registered patients</p>
             </div>
 
             {/* Summary cards */}
             <div style={{ display: 'flex', gap: '10px', marginBottom: '20px', flexWrap: 'wrap' }}>
                 {[
-                    { label: 'Total', value: ALL_PATIENTS.length, color: '#6366f1', emoji: '👥' },
+                    { label: 'Total', value: (patients || []).length, color: '#6366f1', emoji: '👥' },
                     { label: 'High Risk', value: counts.high, color: '#ef4444', emoji: '🔴' },
                     { label: 'Medium Risk', value: counts.medium, color: '#f97316', emoji: '🟡' },
                     { label: 'Low Risk', value: counts.low, color: '#22c55e', emoji: '🟢' },
@@ -123,12 +124,12 @@ export default function PatientList() {
             ) : (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
                     {filtered.map(p => {
-                        const rs = RISK_STYLE[p.risk];
-                        const days = daysSince(p.lastConsultation);
-                        const isSelected = selected === p.id;
+                        const rs = RISK_STYLE[p.risk] || RISK_STYLE.low;
+                        const days = daysSince(p.lastConsultation || Date.now());
+                        const isSelected = selected === p._id;
                         return (
-                            <div key={p.id}
-                                onClick={() => setSelected(isSelected ? null : p.id)}
+                            <div key={p._id}
+                                onClick={() => setSelected(isSelected ? null : p._id)}
                                 style={{
                                     background: isSelected ? '#f0f4ff' : '#fff',
                                     border: `1.5px solid ${isSelected ? '#6366f1' : '#e2e8f0'}`,
@@ -147,15 +148,15 @@ export default function PatientList() {
                                     <div style={{ flex: 1, minWidth: 0 }}>
                                         <div style={{ fontWeight: 800, fontSize: '14px', color: '#0f172a' }}>{p.name}</div>
                                         <div style={{ fontSize: '12px', color: '#64748b', marginTop: '2px' }}>
-                                            🏘️ {p.village} &nbsp;·&nbsp; {p.age}y &nbsp;·&nbsp; 🩸 {p.bloodGroup} &nbsp;·&nbsp; 📞 {p.phone}
+                                            🏘️ {p.village || 'N/A'} &nbsp;·&nbsp; {p.age || '??'}y &nbsp;·&nbsp; 🩸 {p.bloodGroup || 'N/A'} &nbsp;·&nbsp; 📞 {p.phone || 'N/A'}
                                         </div>
-                                        <div style={{ fontSize: '11px', color: '#94a3b8', marginTop: '2px' }}>{p.abha}</div>
+                                        <div style={{ fontSize: '11px', color: '#94a3b8', marginTop: '2px' }}>{p.abha || 'No ABHA ID'}</div>
                                     </div>
                                     {/* Last consultation */}
                                     <div style={{ textAlign: 'right', flexShrink: 0 }}>
-                                        <div style={{ fontSize: '12px', color: '#64748b', fontWeight: 600 }}>{p.lastConsultation}</div>
-                                        <div style={{ fontSize: '11px', color: '#6366f1', fontWeight: 700, marginTop: '2px' }}>{p.lastDiagnosis}</div>
-                                        <div style={{ fontSize: '10px', color: '#94a3b8' }}>{days === 0 ? 'Today' : `${days}d ago`}</div>
+                                        <div style={{ fontSize: '12px', color: '#64748b', fontWeight: 600 }}>{p.lastConsultation || 'No visit'}</div>
+                                        <div style={{ fontSize: '11px', color: '#6366f1', fontWeight: 700, marginTop: '2px' }}>{p.lastDiagnosis || 'Routine Checkup'}</div>
+                                        <div style={{ fontSize: '10px', color: '#94a3b8' }}>{p.lastConsultation ? (daysSince(p.lastConsultation) === 0 ? 'Today' : `${daysSince(p.lastConsultation)}d ago`) : '--'}</div>
                                     </div>
                                     {/* Risk badge */}
                                     <div style={{ flexShrink: 0 }}>

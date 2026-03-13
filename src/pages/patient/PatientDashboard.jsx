@@ -2,6 +2,8 @@ import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { useConsultations, buildNotifications, getStatusConfig } from '../../context/ConsultationContext';
+import SymptomChecker from '../../components/SymptomChecker';
+import { useState } from 'react';
 
 const hour = new Date().getHours();
 const greeting = hour < 12 ? 'Suprabhat' : hour < 17 ? 'Namaskar' : 'Shubh Sandhya';
@@ -10,6 +12,7 @@ export default function PatientDashboard() {
   const navigate = useNavigate();
   const { user } = useAuth();
   const { consultations } = useConsultations();
+  const [showChecker, setShowChecker] = useState(false);
   const name = user?.name?.split(' ')[0] || 'Patient';
 
   const activeCount    = consultations.filter(c => c.status !== 'completed').length;
@@ -61,7 +64,16 @@ export default function PatientDashboard() {
             <div className="action-card-sub">3 pharmacies found</div>
           </div>
         </div>
+        <div className="action-card" onClick={() => setShowChecker(true)} style={{ background: 'linear-gradient(135deg, #1e293b, #0f172a)', border: '1px solid #334155' }}>
+          <div className="action-card-emoji">🤖</div>
+          <div>
+            <div className="action-card-label" style={{ color: '#fff' }}>AI Symptom Checker</div>
+            <div className="action-card-sub" style={{ color: '#94a3b8' }}>Get instant medical guidance</div>
+          </div>
+        </div>
       </div>
+
+      {showChecker && <SymptomChecker onClose={() => setShowChecker(false)} />}
 
       {/* Stats */}
       <div className="dashboard-grid" style={{ gridTemplateColumns: 'repeat(4,1fr)', marginBottom: '24px' }}>

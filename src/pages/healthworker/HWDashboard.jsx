@@ -1,6 +1,8 @@
+import React, { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { saveOffline } from '../../utils/offlineStorage';
 import OfflineSyncBanner from '../../components/OfflineSyncBanner';
-import { AuthContext } from '../../context/AuthContext';
+import { useAuth } from '../../context/AuthContext';
 
 const PATIENTS_EXTENDED = []; // Removed mock data
 
@@ -32,7 +34,7 @@ let OFFLINE_RECORDS = OFFLINE_QUEUE.reduce((s, q) => s + q.count, 0); // 6 total
 
 export default function HWDashboard() {
   const navigate = useNavigate();
-  const { fetchPatients } = React.useContext(AuthContext);
+  const { user, fetchPatients } = useAuth();
   const [patients, setPatients] = useState([]);
   const [searchQuery, setSearchQuery] = useState('');
   const [searchResults, setSearchResults] = useState([]);
@@ -57,8 +59,8 @@ export default function HWDashboard() {
     setSearchQuery(q);
     if (!q.trim()) { setSearchResults([]); return; }
     const lower = q.toLowerCase();
-    const results = patients.filter(p =>
-      p.name.toLowerCase().includes(lower) ||
+    const results = (patients || []).filter(p =>
+      (p.name || '').toLowerCase().includes(lower) ||
       (p.phone && p.phone.includes(q)) ||
       (p.abha && p.abha.toLowerCase().includes(lower)) ||
       (p.village && p.village.toLowerCase().includes(lower))
@@ -84,7 +86,7 @@ export default function HWDashboard() {
       {/* Header */}
       <div className="page-header">
         <h2>📊 Health Worker Dashboard</h2>
-        <p>Welcome, Kavita ASW · Rampur Village</p>
+        <p>Welcome, {user?.name || 'Kavita ASW'} · {user?.village || 'Rampur'} Village</p>
       </div>
 
       {/* ── Offline Sync Banner ──────────────────────────────────────────── */}
@@ -166,7 +168,7 @@ export default function HWDashboard() {
         {searchResults.length > 0 && (
           <div style={{ position: 'absolute', zIndex: 100, top: '100%', left: 0, right: 0, marginTop: '4px', background: '#fff', border: '1px solid #e2e8f0', borderRadius: '12px', boxShadow: '0 8px 24px rgba(0,0,0,0.12)', overflow: 'hidden' }}>
             {searchResults.map(p => (
-              <div key={p.id} onClick={() => { navigate('/healthworker/record-vitals'); setSearchQuery(''); setSearchResults([]); }}
+              <div key={p._id} onClick={() => { navigate('/healthworker/record-vitals'); setSearchQuery(''); setSearchResults([]); }}
                 style={{ display: 'flex', gap: '12px', padding: '12px 16px', cursor: 'pointer', borderBottom: '1px solid #f1f5f9', transition: 'background 200ms' }}
                 onMouseEnter={e => e.currentTarget.style.background = '#f8fafc'}
                 onMouseLeave={e => e.currentTarget.style.background = '#fff'}>
@@ -175,13 +177,13 @@ export default function HWDashboard() {
                 </div>
                 <div style={{ flex: 1 }}>
                   <div style={{ fontWeight: 800, fontSize: '14px', color: '#0f172a' }}>{p.name}</div>
-                  <div style={{ fontSize: '12px', color: '#64748b' }}>📍 {p.village} · {p.age}y · {p.bloodGroup}</div>
-                  <div style={{ fontSize: '11px', color: '#94a3b8' }}>{p.abha} · 📞 {p.phone}</div>
+                  <div style={{ fontSize: '12px', color: '#64748b' }}>📍 {p.village || 'N/A'} · {p.age || '??'}y · {p.bloodGroup || 'N/A'}</div>
+                  <div style={{ fontSize: '11px', color: '#94a3b8' }}>{p.abha || 'No ABHA'} · 📞 {p.phone || 'N/A'}</div>
                 </div>
                 <div style={{ textAlign: 'right', fontSize: '11px', color: '#64748b' }}>
                   <div style={{ fontWeight: 600 }}>Last visit</div>
-                  <div>{p.lastConsultation}</div>
-                  <div style={{ color: '#6366f1', fontWeight: 700 }}>{p.lastDiagnosis}</div>
+                  <div>{p.lastConsultation || 'N/A'}</div>
+                  <div style={{ color: '#6366f1', fontWeight: 700 }}>{p.lastDiagnosis || 'Checkup'}</div>
                 </div>
               </div>
             ))}
@@ -216,7 +218,7 @@ export default function HWDashboard() {
       {/* ── Village Health Surveillance ──────────────────────────────────── */}
       <div className="card" style={{ marginBottom: '20px', border: '2px solid #e2e8f0' }}>
         <div className="card-header" style={{ background: 'linear-gradient(135deg, #1e1b4b08, #6366f108)' }}>
-          <div className="card-title">🏘️ Village Health Surveillance — Rampur</div>
+          <div className="card-title">🏘️ Village Health Surveillance — {user?.village || 'Rampur'}</div>
           <span className="badge badge-blue">Week of Mar 10–16</span>
         </div>
 
@@ -226,7 +228,7 @@ export default function HWDashboard() {
             <div style={{ fontWeight: 800, fontSize: '14px', color: '#b91c1c', marginBottom: '4px' }}>🚨 Outbreak Alert Detected!</div>
             {outbreakStats.map(s => (
               <div key={s.category} style={{ fontSize: '13px', color: '#dc2626', fontWeight: 600 }}>
-                ⚠️ Possible {s.label.toLowerCase()} outbreak in Rampur Village ({s.count} cases). Please notify health authorities.
+                ⚠️ Possible {s.label.toLowerCase()} outbreak in {user?.village || 'Rampur'} Village ({s.count} cases). Please notify health authorities.
               </div>
             ))}
           </div>
@@ -264,36 +266,42 @@ export default function HWDashboard() {
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '20px' }}>
         <div className="card">
           <div className="card-header"><div className="card-title">📋 Recent Vitals Recorded</div></div>
-          {mockVitals.map(v => (
-            <div key={v.id} style={{ padding: '12px', borderRadius: '10px', background: '#f8fafc', marginBottom: '8px', border: '1px solid #e2e8f0' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
-                <div style={{ fontWeight: 700, fontSize: '14px' }}>{v.patient}</div>
-                <span style={{ fontSize: '12px', color: '#64748b' }}>{v.date}</span>
+            {patients && patients.filter(p => p.vitalsHistory && p.vitalsHistory.length > 0).slice(0, 3).map(p => {
+            const last = p.vitalsHistory[p.vitalsHistory.length - 1];
+            return (
+              <div key={p._id} style={{ padding: '12px', borderRadius: '10px', background: '#f8fafc', marginBottom: '8px', border: '1px solid #e2e8f0' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
+                  <div style={{ fontWeight: 700, fontSize: '14px' }}>{p.name || 'Unknown Patient'}</div>
+                  <span style={{ fontSize: '12px', color: '#64748b' }}>{last.date ? new Date(last.date).toLocaleDateString() : 'N/A'}</span>
+                </div>
+                <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+                  <span className="badge badge-blue">🌡️ {last.temp || '--'}°F</span>
+                  <span className={`badge ${(last.bpSys && parseInt(last.bpSys) > 140) ? 'badge-red' : 'badge-green'}`}>💗 {last.bpSys || '--'}/{last.bpDia || '--'}</span>
+                  <span className="badge badge-purple">❤️ {last.pulse || '--'} bpm</span>
+                  <span className={`badge ${(last.oxygen && last.oxygen < 95) ? 'badge-red' : 'badge-green'}`}>O₂ {last.oxygen || '--'}%</span>
+                </div>
               </div>
-              <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
-                <span className="badge badge-blue">🌡️ {v.temperature}</span>
-                <span className={`badge ${parseInt(v.bp) > 140 ? 'badge-red' : 'badge-green'}`}>💗 {v.bp}</span>
-                <span className="badge badge-purple">❤️ {v.pulse} bpm</span>
-                <span className={`badge ${v.oxygen < 95 ? 'badge-red' : 'badge-green'}`}>O₂ {v.oxygen}%</span>
-              </div>
-            </div>
-          ))}
+            );
+          })}
+          {(!patients || patients.filter(p => p.vitalsHistory && p.vitalsHistory.length > 0).length === 0) && (
+            <div style={{ textAlign: 'center', padding: '20px', color: '#94a3b8', fontSize: '13px' }}>No vitals recorded yet</div>
+          )}
         </div>
 
         <div className="card">
           <div className="card-header"><div className="card-title">👥 Recent Patients</div></div>
-          {PATIENTS_EXTENDED.slice(0, 4).map(p => (
-            <div key={p.id} onClick={() => navigate('/healthworker/record-vitals')}
+          {patients && patients.slice(0, 4).map(p => (
+            <div key={p._id} onClick={() => navigate('/healthworker/record-vitals')}
               style={{ display: 'flex', gap: '12px', padding: '10px', borderRadius: '10px', background: '#f8fafc', marginBottom: '8px', border: '1px solid #e2e8f0', alignItems: 'center', cursor: 'pointer' }}
               onMouseEnter={e => e.currentTarget.style.background = '#f0f4ff'}
               onMouseLeave={e => e.currentTarget.style.background = '#f8fafc'}>
               <div style={{ width: 38, height: 38, borderRadius: '50%', background: 'linear-gradient(135deg, #6366f1, #8b5cf6)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff', fontWeight: 800, fontSize: '15px', flexShrink: 0 }}>
-                {p.name.charAt(0)}
+                {(p.name || '?').charAt(0)}
               </div>
               <div style={{ flex: 1 }}>
-                <div style={{ fontWeight: 700, fontSize: '14px' }}>{p.name}</div>
-                <div style={{ fontSize: '12px', color: '#64748b' }}>🏘️ {p.village} · {p.age}y</div>
-                <div style={{ fontSize: '11px', color: '#6366f1', fontWeight: 600 }}>Last: {p.lastDiagnosis}</div>
+                <div style={{ fontWeight: 700, fontSize: '14px' }}>{p.name || 'Unknown'}</div>
+                <div style={{ fontSize: '12px', color: '#64748b' }}>🏘️ {p.village || 'N/A'} · {p.age || '??'}y</div>
+                <div style={{ fontSize: '11px', color: '#6366f1', fontWeight: 600 }}>Last: {p.lastDiagnosis || 'Checkup'}</div>
               </div>
               <button className="btn btn-sm btn-ghost" style={{ fontSize: '11px' }}>View →</button>
             </div>

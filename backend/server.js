@@ -44,6 +44,7 @@ app.use('/api/healthworker', require('./routes/healthworkerRoutes'));
 app.use('/api/doctor', require('./routes/doctorRoutes'));
 app.use('/api/pharmacy', require('./routes/pharmacyRoutes'));
 app.use('/api/admin', require('./routes/adminRoutes'));
+app.use('/api/ai', require('./routes/aiRoutes'));
 
 // Connect to MongoDB
 console.log('Connecting to MongoDB at:', process.env.MONGO_URI);
